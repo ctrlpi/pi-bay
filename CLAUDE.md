@@ -10,9 +10,9 @@ This file provides guidance to Claude Code when working in this repository.
 
 `pi-bay` is an app and MCP server for finding Raspberry Pis and other SSH devices on a LAN, browsing their files, running remote commands, and opening an SSH terminal.
 
-The app uses Node.js with built-in modules along with `ssh2` and `ws` for remote device communication, and `@xterm/xterm` for interactive terminal sessions in the browser. The backend, network scanner, SSH/SFTP handlers, HTTP API, and MCP server live in [server.js](server.js). Common utilities, path safety, and ZIP packaging live in [lib.js](lib.js). The frontend is [page.html](page.html).
+The app uses Node.js with built-in modules along with `ssh2` and `ws` for remote device communication, and `@xterm/xterm` for interactive terminal sessions in the browser. The backend, network scanner, SSH/SFTP handlers, HTTP API, and MCP server live in [pi-bay.js](pi-bay.js). Common utilities, path safety, and ZIP packaging live in [lib.js](lib.js). The frontend is [page.html](page.html).
 
-The npm package is **`pi-bay`**. Its executable is `server.js`, and the package includes `server.js`, `lib.js`, `page.html`, `favicon.ico` (the ctrlPi icon, served at `/favicon.ico`), `README.md`, `test`, and `LICENSE`.
+The npm package is **`pi-bay`**. Its executable is `pi-bay.js`, and the package includes `pi-bay.js`, `lib.js`, `page.html`, `favicon.ico` (the ctrlPi icon, served at `/favicon.ico`), `README.md`, `test`, and `LICENSE`.
 
 ## Location
 
@@ -24,12 +24,12 @@ This repository lives at `pi-bay/` inside the ctrlpi workspace folder, next to t
 npm start
 npm run dev
 npm test
-node server.js [--port 3141] [--host 127.0.0.1] [--ssh-port 22] [--api-port 8314] [--no-open] [--ui on|off] [--mcp off|http|stdio]
-node server.js --mcp stdio
-node server.js --mcp http
-node server.js --ui off
-node server.js --help
-node server.js --version
+node pi-bay.js [--port 3141] [--host 127.0.0.1] [--ssh-port 22] [--api-port 8314] [--no-open] [--ui on|off] [--mcp off|http|stdio]
+node pi-bay.js --mcp stdio
+node pi-bay.js --mcp http
+node pi-bay.js --ui off
+node pi-bay.js --help
+node pi-bay.js --version
 ```
 
 Configuration precedence is command line, environment, then default:
@@ -50,7 +50,7 @@ Boolean environment values accept `true`, `false`, `1`, or `0`.
 The process has five main components:
 
 1. **Discovery layer**: `localIPv4()` picks the LAN address the workspace way (a UDP socket "connected" to `8.8.8.8:80`, falling back to the first active IPv4 interface), then scans that `/24` subnet for open SSH (port 22) and ctrlPi (port 8314) ports. A device's `name` is its ctrlPi agent name (`/hello`) when it has one, else its `hostname`: reverse DNS, Bonjour on macOS, NetBIOS/SMB (only without an agent name), and last the one `/api/connect` reads from `/etc/hostname` and saves with the device (`decorateDevice()` fills it in). When name and hostname differ, the devices table shows `name (hostname)` and the pill popup adds a Hostname line. Identifies verified Raspberry Pis by MAC OUI or hostname prefix.
-2. **Authentication & Credential store**: stores non-sensitive device info in `~/.ctrlpi/pi-bay-devices.json` (mode `0600`, outside the package so npm installs keep it; `CONFIG_PATH` in `server.js`), while credentials are saved into the system keychain (macOS Keychain via `security` or Linux Secret Service via `secret-tool`). Supports automatic public key authentication via `SSH_AUTH_SOCK` (SSH agent) and standard identity files (`~/.ssh/id_ed25519`, `~/.ssh/id_rsa`).
+2. **Authentication & Credential store**: stores non-sensitive device info in `~/.ctrlpi/pi-bay-devices.json` (mode `0600`, outside the package so npm installs keep it; `CONFIG_PATH` in `pi-bay.js`), while credentials are saved into the system keychain (macOS Keychain via `security` or Linux Secret Service via `secret-tool`). Supports automatic public key authentication via `SSH_AUTH_SOCK` (SSH agent) and standard identity files (`~/.ssh/id_ed25519`, `~/.ssh/id_rsa`).
 3. **Remote filesystem layer**: uses SFTP to browse, read, write, create, rename, and delete remote files. All file operations are strictly constrained relative to the user's remote `$HOME` directory using `safeRelative()` and `remotePath()`.
 4. **Interactive terminal layer**: WebSocket endpoint (`/terminal`) connected to `xterm-256color` SSH shell sessions.
 5. **Servers**: web UI and JSON API, plus zero-dependency MCP stdio and Streamable HTTP transports.

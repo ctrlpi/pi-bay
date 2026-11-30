@@ -10,6 +10,7 @@ const os = require('node:os');
 // Point HOME at a throwaway folder before loading the server, so tests never touch the real ~/.ctrlpi.
 const testHome = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-bay-test-'));
 process.env.HOME = testHome;
+process.env.USERPROFILE = testHome;
 const {
   server,
   dispatchMcp,
@@ -19,7 +20,7 @@ const {
   resolveDevice,
   mcpSessions,
   _test
-} = require('../server');
+} = require('../pi-bay');
 
 test.after(() => fs.rmSync(testHome, { recursive: true, force: true }));
 
@@ -485,7 +486,7 @@ test('--config takes a folder or the .json file itself, and needs a value', () =
   assert.deepEqual(app.resolveConfigFiles('/x/mine.json'), { own: path.resolve('/x/mine.json'), devices: path.resolve('/x/pi-bay-devices.json') });
   assert.deepEqual(app.resolveConfigFiles(null), { own: path.join(os.homedir(), '.ctrlpi', 'pi-bay-config.json'), devices: path.join(os.homedir(), '.ctrlpi', 'pi-bay-devices.json') });
   for (const args of [['--config'], ['--config', '--no-open']]) {
-    const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'server.js'), ...args], {
+    const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'pi-bay.js'), ...args], {
       env: { ...process.env, HOME: testHome }, encoding: 'utf8', timeout: 10000
     });
     assert.equal(run.status, 2, args.join(' '));
@@ -495,7 +496,7 @@ test('--config takes a folder or the .json file itself, and needs a value', () =
 
 test('--config moves the key file: a claim lands there, not in ~/.ctrlpi', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-bay-config-'));
-  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js'), '--ui', 'off', '--port', '0', '--config', dir], {
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'pi-bay.js'), '--ui', 'off', '--port', '0', '--config', dir], {
     env: { ...process.env, HOME: testHome, PI_BAY_NO_OPEN: '1' }, stdio: ['ignore', 'pipe', 'pipe']
   });
   try {
@@ -526,7 +527,7 @@ test('--config moves the key file: a claim lands there, not in ~/.ctrlpi', async
 test('--ui off with --mcp off, or --ui on with --mcp stdio, exits with code 2', () => {
   const { spawnSync } = require('node:child_process');
   for (const flags of [['--ui', 'off', '--mcp', 'off'], ['--ui', 'on', '--mcp', 'stdio'], ['--mcp', 'bogus']]) {
-    const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'server.js'), ...flags], {
+    const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'pi-bay.js'), ...flags], {
       env: { ...process.env, HOME: testHome }, encoding: 'utf8', timeout: 10000
     });
     assert.equal(run.status, 2, flags.join(' '));
@@ -548,7 +549,7 @@ function childExit(child, output, event = 'exit') {
 }
 
 test('MCP stdio child process', async () => {
-  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js'), '--mcp', 'stdio'], {
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'pi-bay.js'), '--mcp', 'stdio'], {
     stdio: ['pipe', 'pipe', 'pipe']
   });
 
@@ -588,7 +589,7 @@ test('MCP stdio starts without a flag when an MCP client talks on stdin', async 
   const env = { ...process.env, PI_BAY_NO_OPEN: '1' };
   delete env.PI_BAY_UI;
   delete env.PI_BAY_MCP;
-  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'pi-bay.js')], {
     env, stdio: ['pipe', 'pipe', 'pipe']
   });
   let stdout = '';
@@ -606,7 +607,7 @@ test('MCP stdio starts without a flag when an MCP client talks on stdin', async 
 });
 
 // The whole module, for the helpers below.
-const app = require('../server');
+const app = require('../pi-bay');
 
 test('MCP stdio detection', async (t) => {
   const { PassThrough } = require('node:stream');
@@ -718,7 +719,7 @@ test('pi_ui', async (t) => {
   await t.test('serves the UI from a stdio MCP process', async () => {
     const env = { ...process.env };
     delete env.SSH_CONNECTION;
-    const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js'), '--mcp', 'stdio', '--port', '0', '--no-open'], {
+    const child = spawn(process.execPath, [path.join(__dirname, '..', 'pi-bay.js'), '--mcp', 'stdio', '--port', '0', '--no-open'], {
       env, stdio: ['pipe', 'pipe', 'pipe']
     });
     try {
@@ -816,7 +817,7 @@ test('busy port', async (t) => {
 });
 
 test('--ui and --mcp pick the mode, and old flags are ignored', () => {
-  const { parseMode } = require('../server.js');
+  const { parseMode } = require('../pi-bay.js');
 
     const m = (argv, env = {}) => parseMode(argv, env);
     assert.deepEqual([m([]).ui, m([]).mcp, m([]).given], [null, null, false]);

@@ -1,7 +1,7 @@
 # Pi Bay
 
 [![Platform: Cross-Platform](https://img.shields.io/badge/platform-Cross--Platform-006400.svg)](#quick-start)
-[![Version 0.9.50](https://img.shields.io/badge/version-0.9.50-blue.svg)](https://github.com/ctrlpi/pi-bay/tags)
+[![Version 0.9.52](https://img.shields.io/badge/version-0.9.52-blue.svg)](https://github.com/ctrlpi/pi-bay/tags)
 [![Node 20+](https://img.shields.io/badge/node-20%2B-blue.svg)](https://nodejs.org/)
 [![Protocol: MCP](https://img.shields.io/badge/protocol-MCP-006400.svg)](#mcp-server)
 [![Tools: 13](https://img.shields.io/badge/tools-13-006400.svg)](#mcp-tools)
@@ -20,6 +20,10 @@ npx pi-bay
 ```
 
 Your browser will open automatically! If it doesn't, head to [http://localhost:3141](http://localhost:3141).
+
+From source: `git clone https://github.com/ctrlpi/pi-bay.git`, then `npm start` in the folder.
+
+Port `3141` is the first four digits of **π** (3.141), a nod to Pi Bay and easy to remember.
 
 ## Devices
 
@@ -53,46 +57,15 @@ pi-bay includes a dependency-free [Model Context Protocol](https://modelcontextp
 
 ### Claude Desktop and Claude Code
 
-In Claude Desktop, open **Plugins** in the sidebar, choose **Add > Add marketplace** and enter `ctrlpi/claude-plugins`. The marketplace appears as `ctrlpi`; install `pi-bay` from it.
+In Claude Desktop, open **Plugins** in the sidebar, choose **Add > Add marketplace** and enter:
+
+```
+ctrlpi/claude-plugins
+```
+
+The marketplace appears as `ctrlpi`; install `pi-bay` from it. The plugin runs pi-bay over stdio, with no web interface until you ask Claude to open it.
 
 In Claude Code, run `/plugin marketplace add ctrlpi/claude-plugins`, then `/plugin install pi-bay@ctrlpi`.
-
-### Streamable HTTP
-
-To use pi-bay on a remote computer or Raspberry Pi, start it there:
-
-```sh
-npx pi-bay
-```
-
-A Raspberry Pi serves MCP on the network by default; on another computer, add `--mcp http --host 0.0.0.0`.
-
-On the desktop, install `pi-bay-remote` from the `ctrlpi/claude-plugins` marketplace, or add [ctrlpi-remote](https://github.com/ctrlpi/ctrlpi-remote) to any MCP client:
-
-```json
-{
-  "mcpServers": {
-    "pi-bay-remote": { "command": "npx", "args": ["-y", "ctrlpi-remote", "pi-bay"] }
-  }
-}
-```
-
-ctrlpi-remote finds pi-bay on your network and claims its key the first time. Nothing else to set.
-
-> **Key, no TLS:** `/mcp` accepts only the claimed key, saved in `~/.ctrlpi/pi-bay-config.json` on the remote machine (delete `mcp.api_key` there to reset). The web interface has no key: disable it with `--ui off`, so nothing answers without the key. Plain HTTP: trusted networks only.
-
-The server supports MCP revision `2026-07-28` and the legacy initialize flow through `2025-03-26`. It uses plain JSON responses rather than SSE because it does not send server-initiated messages.
-
-You can also use it with [mcp-remote](https://github.com/geelen/mcp-remote) from any client that only speaks stdio: `npx -y mcp-remote http://<host>:3141/mcp --allow-http --header "Api-Key:<your-mcp-key>"`. Unlike ctrlpi-remote, it does not find the server or claim its key for you.
-
-### Signing in
-
-`pi_device_authenticate` is the only tool that takes a `username` and `password`. The other tools reuse its connection, or sign in again by themselves with:
-
-1. **The keychain**: a password saved with `save_password: true` (or **Save password** in the app) in macOS Keychain or Linux Secret Service.
-2. **SSH keys**: the SSH agent (`SSH_AUTH_SOCK`) and the default identity files (`~/.ssh/id_ed25519`, `~/.ssh/id_rsa`).
-
-When neither works, the tool asks the agent to call `pi_device_authenticate` first.
 
 ### MCP tools
 
@@ -113,6 +86,49 @@ When neither works, the tool asks the agent to call `pi_device_authenticate` fir
 | `pi_ui` | Open the web UI in the browser, or return its address when pi-bay runs on another computer. `action: "stop"` stops it. |
 
 Call `pi_devices_list` first, then pass its `device_id` to device-specific tools.
+
+### Signing in
+
+`pi_device_authenticate` is the only tool that takes a `username` and `password`. The other tools reuse its connection, or sign in again by themselves with:
+
+1. **The keychain**: a password saved with `save_password: true` (or **Save password** in the app) in macOS Keychain or Linux Secret Service.
+2. **SSH keys**: the SSH agent (`SSH_AUTH_SOCK`) and the default identity files (`~/.ssh/id_ed25519`, `~/.ssh/id_rsa`).
+
+When neither works, the tool asks the agent to call `pi_device_authenticate` first.
+
+### Install & run on a Raspberry Pi or another machine
+
+Start it there:
+
+```sh
+npx pi-bay
+```
+
+A Raspberry Pi serves MCP on the network by default; on another computer, add `--mcp http --host 0.0.0.0`.
+
+On the desktop, install `ctrlpi-remote` from the `ctrlpi/claude-plugins` marketplace, or add [ctrlpi-remote](https://github.com/ctrlpi/ctrlpi-remote) to any MCP client:
+
+```json
+{
+  "mcpServers": {
+    "pi-bay-remote": { "command": "npx", "args": ["-y", "ctrlpi-remote", "pi-bay"] }
+  }
+}
+```
+
+ctrlpi-remote finds pi-bay on your network and claims its key the first time. Nothing else to set.
+
+To keep it running, use PM2 or a similar process manager.
+
+```sh
+pm2 start npx --name pi-bay -- -y pi-bay && pm2 save
+```
+
+> **Key, no TLS:** `/mcp` accepts only the claimed key, and the first caller to connect with a key of its own claims it, so claim it right after you start the server. The key is saved in `~/.ctrlpi/pi-bay-config.json` on the remote machine (delete `mcp.api_key` there to reset). The web interface has no key: disable it with `--ui off`, so nothing answers without the key. Plain HTTP: trusted networks only.
+
+The server supports MCP revision `2026-07-28` and the legacy initialize flow through `2025-03-26`. It uses plain JSON responses rather than SSE because it does not send server-initiated messages.
+
+You can also use it with [mcp-remote](https://github.com/geelen/mcp-remote) from any client that only speaks stdio: `npx -y mcp-remote http://<host>:3141/mcp --allow-http --header "Api-Key:<your-mcp-key>"`. Unlike ctrlpi-remote, it does not find the server or claim its key for you.
 
 ## Installing the ctrlPi API
 
@@ -148,26 +164,9 @@ The `pi_ctrlpi_install` MCP tool does the same without the terminal. On a first 
 ## Requirements
 
 - Node.js 20 or newer.
-- macOS or Linux.
+- macOS, Windows, Linux or Raspberry Pi OS.
 - SSH enabled on each device, on a trusted local network that permits discovery and SSH access.
 - For saved passwords on Linux, `secret-tool` (Secret Service).
-
-## Install
-
-From GitHub:
-
-```bash
-git clone https://github.com/ctrlpi/pi-bay.git
-cd pi-bay
-npm start
-```
-
-Or install the npm package locally:
-
-```bash
-npm install pi-bay
-npx pi-bay
-```
 
 ## Options
 
@@ -327,6 +326,7 @@ The installer only prints the `sudo` commands for the `pi-gpio-api` service. Run
 Run the test suite with:
 
 ```bash
+npm install
 npm test
 ```
 

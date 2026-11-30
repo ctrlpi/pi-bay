@@ -1,6 +1,6 @@
 {
   "name": "pi-bay",
-  "version": "0.9.50",
+  "version": "0.9.52",
   "mcpName": "io.github.ctrlpi/pi-bay",
   "description": "An App and MCP Server for managing Raspberry Pis and other SSH devices on a LAN: find them, browse and edit their files, and run commands in an SSH terminal.",
   "keywords": [
@@ -30,12 +30,12 @@
     "access": "public"
   },
   "type": "commonjs",
-  "main": "server.js",
+  "main": "pi-bay.js",
   "bin": {
-    "pi-bay": "server.js"
+    "pi-bay": "pi-bay.js"
   },
   "files": [
-    "server.js",
+    "pi-bay.js",
     "lib.js",
     "page.html",
     "favicon.ico",
@@ -43,8 +43,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch --watch-path=server.js --watch-path=page.html --watch-path=lib.js server.js --no-open",
+    "start": "node pi-bay.js",
+    "dev": "node --watch --watch-path=pi-bay.js --watch-path=page.html --watch-path=lib.js pi-bay.js --no-open",
     "test": "node --test",
     "prepublishOnly": "npm test"
   },

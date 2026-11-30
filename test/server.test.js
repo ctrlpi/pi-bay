@@ -9,8 +9,9 @@ const path = require('node:path');
 // Point HOME at a throwaway folder before loading the server, so tests never touch the real ~/.ctrlpi.
 const testHome = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-bay-test-'));
 process.env.HOME = testHome;
+process.env.USERPROFILE = testHome;
 test.after(() => fs.rmSync(testHome, { recursive: true, force: true }));
-const { server, hostAllowed, _test } = require('../server');
+const { server, hostAllowed, _test } = require('../pi-bay');
 
 function request(baseUrl, path, options = {}) {
   return new Promise((resolve, reject) => {
