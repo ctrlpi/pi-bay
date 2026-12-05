@@ -315,6 +315,11 @@ function hardwareSpecs(d) {
       if (!flash) flash = '4MB Flash';
       if (!frequency) frequency = '160MHz';
       if (!pkg) pkg = 'RISC-V';
+    } else if (/ESP32-?C6/i.test(model)) {
+      if (!ram) ram = '512KB RAM';
+      if (!flash) flash = '4MB Flash';
+      if (!frequency) frequency = '160MHz';
+      if (!pkg) pkg = 'RISC-V';
     } else if (/ESP32-?S2/i.test(model)) {
       if (!ram) ram = '320KB RAM';
       if (!flash) flash = '4MB Flash';

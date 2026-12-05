@@ -200,6 +200,12 @@ test('hardwareSpecs extracts and deduces RAM, Flash, Revision, Package, and Freq
     { ram: '400KB RAM', flash: '4MB Flash', revision: null, package: 'RISC-V', frequency: '160MHz' }
   );
 
+  // ESP32-C6
+  assert.deepEqual(
+    hardwareSpecs({ model: 'Generic ESP32C6 module with ESP32-C6', type: 'ESP32' }),
+    { ram: '512KB RAM', flash: '4MB Flash', revision: null, package: 'RISC-V', frequency: '160MHz' }
+  );
+
   // Classic ESP32
   assert.deepEqual(
     hardwareSpecs({ model: 'Generic ESP32 module with ESP32', type: 'ESP32' }),
