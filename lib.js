@@ -53,6 +53,59 @@ function uniqueMacs(arp, shared = new Set()) {
   return out;
 }
 
+// The folder summary's limits: at most this many entries are read, for at most this many seconds.
+const SUMMARY_MAX_ENTRIES = 1000;
+const SUMMARY_SECONDS = 5;
+
+// A string as one single-quoted shell word.
+function shellQuote(value) {
+  return "'" + String(value).replace(/'/g, "'\\''") + "'";
+}
+
+// The command that lists everything inside a folder, all levels, one line per entry:
+// type (f, d, l, ...), size, mtime and the path inside the folder, tab separated. Dot files
+// and dot folders are skipped unless shown. It stops after SUMMARY_SECONDS or
+// SUMMARY_MAX_ENTRIES entries, and its last line is "@rc <find's exit code>" when it ran to the end.
+function folderSummaryCommand(abs, showHidden = false) {
+  const find = `find . -mindepth 1 ${showHidden ? '' : "-name '.*' -prune -o "}-printf '%y\\t%s\\t%T@\\t%P\\n'`;
+  return `cd ${shellQuote(abs)} && { timeout ${SUMMARY_SECONDS} ${find} 2>/dev/null; echo "@rc $?"; } | head -n ${SUMMARY_MAX_ENTRIES + 1}`;
+}
+
+// The totals the folder view's cards show, from folderSummaryCommand()'s output: files and
+// folders, total size, the largest file, the newest file and the file types (by extension).
+// partial is 'limit' or 'time' when the listing stopped early, and the result is null when
+// the device's find gave nothing usable (no GNU find -printf).
+function parseFolderSummary(stdout) {
+  const lines = String(stdout).split('\n').filter(Boolean);
+  const last = lines[lines.length - 1] || '';
+  const rc = /^@rc (\d+)$/.exec(last);
+  if (rc) lines.pop();
+  const out = { files: 0, folders: 0, size: 0, largest: null, newest: null, types: {}, typeBytes: {}, partial: null };
+  let parsed = 0;
+  for (const line of lines.slice(0, SUMMARY_MAX_ENTRIES)) {
+    const [type, size, mtime, ...rest] = line.split('\t');
+    const rel = rest.join('\t');
+    if (!type || !rel) continue;
+    parsed++;
+    if (type === 'd') { out.folders++; continue; }
+    if (type !== 'f') continue;
+    const n = Number(size) || 0, t = Math.floor(Number(mtime) || 0);
+    out.files++;
+    out.size += n;
+    if (!out.largest || n > out.largest.size) out.largest = { path: rel, size: n };
+    if (t && (!out.newest || t > out.newest.mtime)) out.newest = { path: rel, mtime: t };
+    const name = rel.split('/').pop();
+    const ext = (/\.([^./]+)$/.exec(name) || [])[1];
+    const key = ext ? '.' + ext.toLowerCase() : 'no extension';
+    out.types[key] = (out.types[key] || 0) + 1;
+    out.typeBytes[key] = (out.typeBytes[key] || 0) + n;
+  }
+  if (!rc) out.partial = 'limit';
+  else if (rc[1] === '124') out.partial = 'time';
+  if (!parsed && rc && rc[1] !== '0') return null;
+  return out;
+}
+
 // A version without a leading 'v'.
 function cleanVersion(v) {
   return String(v || '').replace(/^v(?=\d)/i, '');
@@ -368,6 +421,10 @@ module.exports = {
   deviceKey,
   uniqueMacs,
   cleanVersion,
+  SUMMARY_MAX_ENTRIES,
+  shellQuote,
+  folderSummaryCommand,
+  parseFolderSummary,
   modelParts,
   hardwareSpecs,
   nominalRam,

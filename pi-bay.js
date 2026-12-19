@@ -17,7 +17,7 @@ const { promisify } = require('util');
 const { Client } = require('ssh2');
 const { WebSocketServer } = require('ws');
 const {
-  normalizeMac, isPi, remotePath, safeRelative, deviceKey, uniqueMacs, cleanVersion,
+  normalizeMac, isPi, remotePath, safeRelative, folderSummaryCommand, parseFolderSummary, deviceKey, uniqueMacs, cleanVersion,
   modelParts, hardwareSpecs, nominalRam, modelFamily, crc32, createZipBuffer, parseZipBuffer, isRaspberryPi, envEnabled,
   selectMcpTransports, shouldOpenBrowser, asText, decodeMcpContent
 } = require('./lib');
@@ -2020,6 +2020,12 @@ const server = http.createServer(async (req, res) => {
       const origin = req.headers.origin;
       if (origin && new URL(origin).host !== req.headers.host) return sendJSON(res, 403, { error: 'Cross-origin request rejected' });
     }
+    // The page's server check: no body, no work.
+    if (p === '/api/ping' && ['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(204, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
     if (p === '/api/mcp') {
       if (req.method === 'GET') {
         return sendJSON(res, 200, { enabled: enableMcp });
@@ -2125,7 +2131,7 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 200, { token, home, username, model, hostname, ram: hwRam || saved.ram || null, flash: hwDisk || saved.flash || null, credentialWarning });
     }
     // Everything below needs a signed-in session (the X-Pi-Session header, or ?session= for downloads).
-    const authedRoutes = ['/api/disconnect', '/api/reboot', '/api/usb-power', '/api/zip', '/api/restore', '/api/files', '/api/file', '/api/mkdir', '/api/touch', '/api/rename'];
+    const authedRoutes = ['/api/disconnect', '/api/reboot', '/api/usb-power', '/api/zip', '/api/restore', '/api/files', '/api/folder-summary', '/api/file', '/api/mkdir', '/api/touch', '/api/rename'];
     if (authedRoutes.includes(p)) {
       const session = getSession(req.headers['x-pi-session'] || q.session);
       if (p === '/api/disconnect' && req.method === 'POST') {
@@ -2168,6 +2174,13 @@ const server = http.createServer(async (req, res) => {
         path: safeRelative(q.path || ''),
         home: session.home
       });
+      // Totals for everything inside a folder, all levels, for the folder view's cards
+      // (null when the device's find cannot list them).
+      if (p === '/api/folder-summary') {
+        const abs = remotePath(session.home, q.path || '');
+        const r = await execSSHCommand(session.client, folderSummaryCommand(abs, q.showHidden === '1' || q.showHidden === 'true'), 15000);
+        return sendJSON(res, 200, { path: safeRelative(q.path || ''), summary: parseFolderSummary(r.stdout) });
+      }
       // A file: as a download with ?download=1, else as JSON with its text (empty for a binary file).
       if (p === '/api/file' && req.method === 'GET') {
         const sftp = await sftpFor(session.client);

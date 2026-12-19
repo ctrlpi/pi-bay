@@ -60,13 +60,13 @@ test('page.html has the banner, and every request goes through serverFetch', () 
     assert.ok(page.includes(route), route);
 });
 
-test('checks the server every 3 s with GET /api/mcp', async () => {
+test('checks the server every 3 s with GET /api/ping', async () => {
   const { ctx, calls, check } = loadPage();
   assert.equal(ctx.timers.length, 1);
   assert.equal(ctx.timers[0].ms, 3000);
   check();
   await settle();
-  assert.deepEqual(calls.fetches, ['/api/mcp']);
+  assert.deepEqual(calls.fetches, ['/api/ping']);
 });
 
 test('a stopped server shows the banner and disables the device menu', async () => {

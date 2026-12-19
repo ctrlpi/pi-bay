@@ -1,7 +1,7 @@
 # Pi Bay
 
 [![Platform: Cross-Platform](https://img.shields.io/badge/platform-Cross--Platform-006400.svg)](#quick-start)
-[![Version 0.9.53](https://img.shields.io/badge/version-0.9.53-blue.svg)](https://github.com/ctrlpi/pi-bay/tags)
+[![Version 0.9.71](https://img.shields.io/badge/version-0.9.71-blue.svg)](https://github.com/ctrlpi/pi-bay/tags)
 [![Node 20+](https://img.shields.io/badge/node-20%2B-blue.svg)](https://nodejs.org/)
 [![Protocol: MCP](https://img.shields.io/badge/protocol-MCP-006400.svg)](#mcp-server)
 [![Tools: 13](https://img.shields.io/badge/tools-13-006400.svg)](#mcp-tools)
@@ -37,6 +37,7 @@ Port `3141` is the first four digits of **π** (3.141), a nod to Pi Bay and easy
 
 - Browses the home folder over SFTP as a searchable, collapsible tree, with hidden files optional.
 - Lists a selected folder's files with their sizes and modification dates.
+- Shows a folder's summary: files and folders, total size and the largest file, the last change and the file types, counted at all levels (up to 1,000 files and folders), a storage by type bar, the ctrlPi API version in your home folder, then the folder's README or a short how-to.
 - Creates, renames, moves, uploads, downloads, and recursively deletes files and folders.
 - Opens text files, edits them in the browser, and formats JSON.
 - Renders a Markdown preview.
@@ -132,7 +133,7 @@ You can also use it with [mcp-remote](https://github.com/geelen/mcp-remote) from
 
 ## Installing the ctrlPi API
 
-**Install ctrlPi API** in the top-right menu installs [`pi-gpio-api`](https://github.com/ctrlpi/pi-gpio-api) on the connected Pi. A popup asks for the agent name, the API key, and the **Lite** (recommended) or **Full** package. The API key is optional: left empty, it is the default `your-secret-key`, which is public, so change it before relying on the agent. pi-bay writes `~/pi-gpio-api/config.json` with the name and key, then runs the installer in the **Terminal** tab so you can follow it.
+**Install ctrlPi API** in the top-right menu installs [`pi-gpio-api`](https://github.com/ctrlpi/pi-gpio-api) on the connected Pi. A popup asks for the agent name, the API key, and the **Lite** (recommended) or **Full** package. The API key is optional: left empty, it is the default `your-secret-key`, which is public, so change it before relying on the agent. pi-bay writes `~/pi-gpio-api/config.json` with the name and key, then runs the installer in the **Terminal** tab so you can follow it. It reads **Reinstall ctrlPi API** when the agent is running, and upgrades it to the latest version.
 
 If the Pi already has `~/pi-gpio-api/config.json`, its agent name and API key are kept and the installer updates pi-gpio-api in place. The installer ends with the `sudo` commands that create and start the `pi-gpio-api` service, or restart it; run them in the same terminal.
 
@@ -146,7 +147,7 @@ The `pi_ctrlpi_install` MCP tool does the same without the terminal. On a first 
 
 - After login, opens the home folder's only folder with its first entry selected, or selects the home folder when it has several folders or none.
 - Selecting a folder lists its files on the right with name, size and modification date; click any row to open that file or folder. The toolbar then offers **Rename** and **Delete** for the folder.
-- **Edit** (or a double-click on the open file) switches to the editor, which shows only **Format JSON** (for `.json` files), **Cancel** and **Save**. **Format JSON** reformats with 3-space indentation.
+- **Edit** (or a click on the open file's text) switches to the editor, which shows only **Format JSON** (for `.json` files), **Cancel** and **Save**. **Format JSON** reformats with 3-space indentation.
 - **Run** runs the open `.py`, `.sh`, `.bash`, or `.js` file in the **Terminal** tab from the file's own folder: `python3 file.py`, `./file.sh`, or `node file.js`.
 - **Move to folder…** in the file toolbar moves the open file to any folder already shown in the tree.
 - **New file…**, **New folder…**, **Upload files…** and **Upload folder…** work in the selected folder (or the open file's folder). pi-bay asks before overwriting files it already shows.
@@ -156,7 +157,7 @@ The `pi_ctrlpi_install` MCP tool does the same without the terminal. On a first 
 ### Drag and drop
 
 - Drop files or whole folders from your computer onto the file tree to upload them. Dropped on a folder row, they go into that folder; dropped on a file row, into that file's folder; anywhere else, into `$HOME`. Folder structure is kept and missing folders are created.
-- Drop files onto a selected folder's listing on the right to upload them into that folder.
+- Drop files onto a selected folder's view on the right to upload them into that folder.
 - Drop a file onto an open text file to put its text in the editor; nothing is written until **Save**.
 - Drag a file or folder onto another folder to move it there, or onto an empty part of the tree to move it to `$HOME`.
 - Drag a file out of the window onto your desktop to download it (Chrome and Edge).
@@ -265,7 +266,7 @@ Boolean environment variables accept `true` or `false`, and `1` or `0`.
 
 ## Running on a Raspberry Pi
 
-On Linux, pi-bay checks `/proc/device-tree/model`. When the host is a Raspberry Pi, it listens on `0.0.0.0` by default so another computer on the same network can open it. It does not try to launch a browser on the Pi itself, and Streamable HTTP MCP is enabled at `/mcp` by default. Start with `--mcp off` to disable MCP while keeping the web interface available, or switch MCP off from the top-right menu while it runs.
+On Linux, pi-bay checks `/proc/device-tree/model`. When the host is a Raspberry Pi, it listens on `0.0.0.0` by default so another computer on the same network can open it. It does not try to launch a browser on the Pi itself, and Streamable HTTP MCP is enabled at `/mcp` by default. Start with `--mcp off` to disable MCP while keeping the web interface available.
 
 Only expose pi-bay on a trusted network. It has no login of its own and can run commands on, and change files of, every device it has signed in to.
 

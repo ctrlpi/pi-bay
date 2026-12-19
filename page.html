@@ -116,6 +116,27 @@
     border-color: #54aeff;
     color: #0969da;
   }
+  /* A clicked Pi's pill while it connects: a spinner in place of its icon, and a slow pulse. */
+  .pill.connecting { color: #0969da; background: #ddf4ff; border-color: #54aeff; animation: pill-pulse 1.2s ease-in-out infinite; }
+  .pill.connecting > svg:first-child { display: none; }
+  .pill.connecting::before { content: ''; flex: none; width: 10px; height: 10px; border: 2px solid currentColor;
+    border-right-color: transparent; border-radius: 50%; animation: refresh-spin .7s linear infinite; }
+  @keyframes pill-pulse { 50% { box-shadow: 0 0 0 4px rgba(84,174,255,.25); } }
+  /* "Connecting to ..." over the workspace until the Pi's files are read. */
+  #conn-layer { position: fixed; z-index: 150; display: none; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.72); backdrop-filter: blur(1px); }
+  #conn-layer.on { display: flex; }
+  #conn-layer .conn-card { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 12px; background: #fff;
+    border: 1px solid #d0d7de; box-shadow: 0 8px 24px rgba(31,35,40,.12); max-width: 80%; }
+  #conn-layer .conn-spin { flex: none; width: 22px; height: 22px; border: 3px solid #54aeff; border-right-color: transparent;
+    border-radius: 50%; animation: refresh-spin .7s linear infinite; }
+  #conn-layer b { display: block; font-size: 15px; color: #1f2328; }
+  #conn-layer span { font-size: 13px; color: #57606a; }
+  html.dark-mode #conn-layer { background: rgba(13,17,23,.72); }
+  html.dark-mode #conn-layer .conn-card { background: #161b22; border-color: #30363d; }
+  html.dark-mode #conn-layer b { color: #e6edf3; }
+  html.dark-mode #conn-layer span { color: #8b949e; }
+  html.dark-mode .pill.connecting { color: #58a6ff; background: rgba(56,139,253,.15); border-color: #1f6feb; }
   .pill .pico-icon {
     width: 14px;
     height: 14px;
@@ -353,10 +374,6 @@
     align-items: center;
     justify-content: space-between;
   }
-  #menu .menu-label-detail {
-    font-size: 10px;
-    color: #57606a;
-  }
   #menu .menu-checkmark {
     color: #0969da;
     flex: 0 0 auto;
@@ -365,36 +382,10 @@
   #menu .menu-checkmark path {
     stroke-width: 1.5;
   }
-  #menu .menu-state-icons {
-    position: relative;
-    width: 14px;
-    height: 14px;
-    flex: 0 0 14px;
-  }
-  #menu .menu-state-icons svg {
-    position: absolute;
-    inset: 0;
-    transition: opacity 120ms ease;
-  }
-  #menu .menu-off {
-    color: #cf222e;
-  }
   #menu-hidden-files .menu-checkmark {
     opacity: 0;
   }
   #menu-hidden-files.active .menu-checkmark {
-    opacity: 1;
-  }
-  #mcp-toggle:not(.showing) .menu-checkmark {
-    opacity: 1;
-  }
-  #mcp-toggle.showing .menu-checkmark {
-    opacity: 0;
-  }
-  #mcp-toggle:not(.showing) .menu-off {
-    opacity: 0;
-  }
-  #mcp-toggle.showing .menu-off {
     opacity: 1;
   }
 
@@ -771,33 +762,49 @@
     width: 11px;
     height: 11px;
   }
-  #dirlist td {
-    padding: 7px 14px;
-  }
-  #dirlist .dname {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12.5px;
-  }
-  #dirlist tr.dir .dname {
-    font-weight: 600;
-  }
-  #dirlist svg.ficon {
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
-    color: #57606a;
-  }
-  #dirlist tr.dir svg.ficon {
-    color: #0969da;
-  }
-  #dirlist .dmeta {
-    color: #656d76;
-    font-size: 12px;
-    white-space: nowrap;
-  }
+  /* Summary cards at the top of the folder view. */
+  .dcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 16px; }
+  .dcards.loading { display: block; color: #8c959f; font-size: 12px; }
+  .dcard { border: 1px solid #d0d7de; border-radius: 8px; padding: 10px 12px; background: #fff; min-width: 0; }
+  .dcard .dlabel { font-size: 11px; font-weight: 600; color: #57606a; text-transform: uppercase; letter-spacing: .04em; }
+  .dcard .dvalue { font-size: 20px; font-weight: 600; color: #1f2328; line-height: 1.3; margin-top: 2px;
+                   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dcard .dsub { font-size: 12px; color: #8c959f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dcard.files { border-top: 3px solid #0969da; }
+  .dcard.size { border-top: 3px solid #1a7f37; }
+  .dcard.when { border-top: 3px solid #bf8700; }
+  .dcard.when .dvalue { font-size: 15px; }
+  .dcard.tbar { border-top: 3px solid #0d9488; }
+  .dcard.tbar .dbar { height: 9px; margin: 8px 0 7px; }
+  .dcard.tbar .dlegend { display: block; margin: 0; font-size: 11px; line-height: 1.55; }
+  .dcard.tbar .dlegend span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dcard.ctrlpi { border-top: 3px solid #fb8500; background: linear-gradient(180deg, rgba(251,133,0,.07), #fff 70%); }
+  /* The folder view's sections: storage by type, then the README or the how-to. */
+  .dsection { border: 1px solid #d0d7de; border-radius: 10px; padding: 12px 14px; background: #fff; margin-bottom: 14px; }
+  .dhead { font-size: 11px; font-weight: 600; color: #57606a; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 10px; }
+  .dbar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: #eaeef2; gap: 2px; }
+  .dbar span { min-width: 3px; }
+  .dlegend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: #57606a; }
+  .dlegend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .dlegend b { color: #1f2328; font-weight: 600; }
+  .dlegend em { font-style: normal; color: #8c959f; }
+  .dfile { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: #0969da; background: none; border: 0; padding: 0; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .dfile:hover { text-decoration: underline; }
+  .dnote { font-size: 12px; color: #57606a; }
+  .dmd { font-size: 14px; line-height: 1.6; }
+  .dtxt { margin: 0; white-space: pre-wrap; font-size: 13px; }
+  /* The tips as a numbered list, one below the other like a README (Open, Edit, Run, Add), each number in its colour. */
+  .hsteps { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
+  .hstep { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 22px; color: #57606a; }
+  .hstep b { color: #1f2328; }
+  .hstep .hn { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; background: #ddf4ff; color: #0550ae; }
+  .hstep.edit .hn { background: #fbefff; color: #6639ba; }
+  .hstep.run .hn { background: #dafbe1; color: #116329; }
+  .hstep.add .hn { background: #fff8c5; color: #7d4e00; }
+  .hkey { display: flex; gap: 6px; align-items: center; margin: 8px 2px 0; font-size: 12px; color: #7d4e00; }
+  .hkey svg { flex: none; width: 14px; height: 14px; }
+  .dhow { margin-bottom: 14px; }
   .file.dragging {
     opacity: 0.5;
   }
@@ -900,6 +907,7 @@
     padding: 20px;
     position: relative;
   }
+  #content > pre { cursor: text; }
   #content pre {
     margin: 0;
     white-space: pre-wrap;
@@ -1271,15 +1279,8 @@
   html.dark-mode #menu hr {
     border-top-color: #30363d;
   }
-  html.dark-mode #menu .menu-label-detail {
-    color: #8b949e;
-  }
-  html.dark-mode #menu .menu-state-icons .menu-checkmark,
   html.dark-mode #menu-hidden-files .menu-checkmark {
     color: #58a6ff;
-  }
-  html.dark-mode #menu .menu-state-icons .menu-off {
-    color: #f85149;
   }
   html.dark-mode #menu-install-ctrlpi {
     color: #58a6ff !important;
@@ -1351,12 +1352,25 @@
     border-bottom-color: #161b22;
     color: #c9d1d9;
   }
-  html.dark-mode #dirlist svg.ficon, html.dark-mode #dirlist .dmeta {
-    color: #8b949e;
-  }
-  html.dark-mode #dirlist tr.dir svg.ficon {
-    color: #58a6ff;
-  }
+  html.dark-mode .dcard { background: #161b22; border-color: #30363d; }
+  html.dark-mode .dcard .dlabel, html.dark-mode .dcard .dsub, html.dark-mode .dcards.loading { color: #8b949e; }
+  html.dark-mode .dcard .dvalue { color: #e6edf3; }
+  html.dark-mode .dcard.files { border-top-color: #58a6ff; }
+  html.dark-mode .dcard.size { border-top-color: #3fb950; }
+  html.dark-mode .dcard.when { border-top-color: #d29922; }
+  html.dark-mode .dcard.ctrlpi { background: linear-gradient(180deg, rgba(251,133,0,.12), #161b22 70%); }
+  html.dark-mode .dsection { background: #161b22; border-color: #30363d; }
+  html.dark-mode .dhead, html.dark-mode .dnote, html.dark-mode .dlegend { color: #8b949e; }
+  html.dark-mode .dlegend b { color: #e6edf3; }
+  html.dark-mode .dbar { background: #21262d; }
+  html.dark-mode .hstep { color: #8b949e; }
+  html.dark-mode .hstep b { color: #e6edf3; }
+  html.dark-mode .hstep .hn { background: rgba(56,139,253,0.2); color: #79c0ff; }
+  html.dark-mode .hstep.edit .hn { background: rgba(163,113,247,0.2); color: #d2a8ff; }
+  html.dark-mode .hstep.run .hn { background: rgba(46,160,67,0.2); color: #56d364; }
+  html.dark-mode .hstep.add .hn { background: rgba(187,128,9,0.2); color: #e3b341; }
+  html.dark-mode .hkey { color: #e3b341; }
+  html.dark-mode .dfile { color: #58a6ff; }
   html.dark-mode .file:hover {
     background: #161b22;
   }
@@ -1512,12 +1526,14 @@
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="3" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="13" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg>
     </button>
     <div id="menu">
+      <!-- Install (or Reinstall) ctrlPi API, on top as in Pico Bay: shown once a device is connected. -->
+      <button id="menu-install-ctrlpi" style="color: #0969da; display: none;" onclick="installCtrlPi()">Install ctrlPi API</button>
+      <hr id="menu-install-sep" style="display: none;">
       <button onclick="newFile()" id="menu-new-file" disabled>New file…</button>
       <button onclick="newFolder()" id="menu-new-folder" disabled>New folder…</button>
       <hr>
       <button onclick="pickUpload()" id="menu-upload" disabled>Upload files…</button>
       <button onclick="pickUploadFolder()" id="menu-upload-folder" disabled>Upload folder…</button>
-      <button id="menu-install-ctrlpi" style="color: #0969da; display: none;" onclick="installCtrlPi()">Install ctrlPi API</button>
       <hr>
       <button onclick="downloadZip()" id="menu-zip" disabled>Download as ZIP</button>
       <button onclick="pickRestore()" id="menu-restore" disabled>Restore from ZIP</button>
@@ -1525,17 +1541,6 @@
       <button class="menu-toggle" id="menu-hidden-files" onclick="toggleHiddenFiles()">
         <span>Show hidden files</span>
         <svg class="menu-checkmark" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <button class="menu-toggle showing" id="mcp-toggle" onclick="toggleMcp()" aria-pressed="false">
-        <span>MCP <span class="menu-label-detail">over Streamable HTTP</span></span>
-        <span class="menu-state-icons" id="mcp-status" aria-hidden="true">
-          <svg class="menu-checkmark" width="14" height="14" viewBox="0 0 16 16" fill="none"><path
-            d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" stroke-linecap="round"
-            stroke-linejoin="round"/></svg>
-          <svg class="menu-off" width="14" height="14" viewBox="0 0 16 16" fill="none"><path
-            d="M8 1.75v5M4.3 3.7a5.25 5.25 0 1 0 7.4 0" stroke="currentColor" stroke-width="1.5"
-            stroke-linecap="round"/></svg>
-        </span>
       </button>
       <hr>
       <button onclick="disconnectDevice()" id="menu-disconnect" disabled>Disconnect</button>
@@ -1807,8 +1812,8 @@
       openLogin(d, 'The previous session expired. Please connect again.');
     }
   }
-  // /api/mcp answers whether HTTP MCP is on or off, and changes nothing.
-  setInterval(() => serverFetch('/api/mcp').catch(() => {}), 3000);
+  // /api/ping answers 204 with no body: it only tells whether the server is up.
+  setInterval(() => serverFetch('/api/ping').catch(() => {}), 3000);
 
   // ── Hover Tooltip ──
   const hoverTooltipEl = $('#hover-tooltip');
@@ -2107,7 +2112,7 @@
     } else {
       $('#pills').innerHTML = pis.map(d => {
         const isActive = chosen && chosen.host === d.host;
-        return `<button class="pill ${isActive ? 'active' : ''}" data-host="${esc(d.host)}" title="${esc(deviceDetails(d))}">
+        return `<button class="pill ${isActive ? 'active' : ''}${d.host === connectingHost ? ' connecting' : ''}" data-host="${esc(d.host)}" title="${esc(deviceDetails(d))}">
           ${picoIcon}
           <span>${esc(deviceLabel(d))}</span>
         </button>`;
@@ -2153,7 +2158,6 @@
           }
           if (msg.done) {
             $('#scanText').textContent = `Found ${devices.length} device${devices.length === 1 ? '' : 's'}; select one with SSH to connect.`;
-            if (msg.mcpEnabled !== undefined) setMcpEnabled(msg.mcpEnabled);
           }
         }
         if (done) break;
@@ -2200,7 +2204,30 @@
     openLogin(d);
   }
 
+  // A Pi while its files are read after a pill click or a sign-in: a spinner on its pill and
+  // "Connecting to ..." over the workspace, shown after 250 ms (a quick switch shows nothing).
+  let connectingHost = null;
+  function showConnecting(device) {
+    let layer = $('#conn-layer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'conn-layer';
+      layer.innerHTML = '<div class="conn-card"><i class="conn-spin" aria-hidden="true"></i><div><b></b><span></span></div></div>';
+      document.body.appendChild(layer);
+    }
+    if (!device) { layer.classList.remove('on'); return; }
+    // The workspace, or the whole window while it is hidden (the device list is shown).
+    const w = $('#workspace').getBoundingClientRect();
+    const r = w.width ? w : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    Object.assign(layer.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    layer.querySelector('b').textContent = `Connecting to ${deviceLabel(device)}…`;
+    layer.querySelector('span').textContent = `Reading the files on ${device.host} over SSH`;
+    layer.classList.add('on');
+  }
+
   async function activateDevice(device, session, validateSession = false) {
+    connectingHost = device.host;
+    const connTimer = setTimeout(() => { if (connectingHost === device.host) { renderDevices(); showConnecting(device); } }, 250);
     const wasTerminal = $('#termButton')?.classList.contains('tab-active') || $('#workspace')?.classList.contains('terminal-mode');
     chosen = device;
     if (session.model) {
@@ -2256,6 +2283,9 @@
     } catch (e) {
       if (validateSession) throw e;
       $('#files').innerHTML = `<div class="empty">Could not load files<br>${esc(e.message)}</div>`;
+    } finally {
+      clearTimeout(connTimer);
+      if (connectingHost === device.host) { connectingHost = null; renderDevices(); showConnecting(null); }
     }
   }
 
@@ -2296,6 +2326,12 @@
     });
     const ctrlPiBtn = $('#menu-install-ctrlpi');
     if (ctrlPiBtn) ctrlPiBtn.style.display = enabled ? 'block' : 'none';
+    $('#menu-install-sep').style.display = enabled ? '' : 'none';
+    // A Pi whose agent answers /hello gets Reinstall; Reboot names the device, as its card does.
+    if (enabled && chosen) {
+      ctrlPiBtn.textContent = (chosen.ctrlpi ? 'Reinstall' : 'Install') + ' ctrlPi API';
+      $('#menu-reboot').textContent = 'Reboot ' + deviceLabel(chosen);
+    }
   }
 
   // ── Tab Navigation ──
@@ -2379,6 +2415,7 @@
 
   // Reload the given folders (and the root) so the tree reflects a change; unloaded folders are skipped.
   async function refreshDirs(dirs) {
+    clearFolderSummaries();
     const list = [...new Set([''].concat(dirs))].filter(d => d === '' || loadedDirs.has(d)).sort((a, b) => a.length - b.length);
     for (const d of list) {
       try { await loadFiles(d); } catch (e) { toast('Could not refresh ' + (d || home) + ': ' + e.message, 'bad'); }
@@ -2461,20 +2498,128 @@
   function renderFolderView() {
     $('#filename').textContent = home + (selectedDir ? '/' + selectedDir : '');
     updateTitle();
-    const rows = allFiles.filter(f => parentPath(f.path) === selectedDir)
-      .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
-    $('#content').innerHTML = (rows.length
-      ? `<table id="dirlist"><thead><tr><th>Name</th><th>Size</th><th>Modified</th></tr></thead><tbody>` +
-        rows.map(f => `<tr class="${f.isDir ? 'dir' : ''}" data-path="${esc(f.path)}" data-dir="${f.isDir ? '1' : ''}">
-          <td><span class="dname">${f.isDir ? folderIcon : fileIcon}<span>${esc(f.name)}</span></span></td>
-          <td class="dmeta">${f.isDir ? '' : formatSize(f.size)}</td>
-          <td class="dmeta">${formatDate(f.mtime)}</td>
-        </tr>`).join('') + '</tbody></table>'
-      : '<div class="placeholder">Empty folder</div>') + '<textarea id="editor" spellcheck="false"></textarea>';
+    // The folder's files are in the tree: here its cards and storage by type, then its README,
+    // or a short how-to when it has none.
+    const empty = !allFiles.some(f => parentPath(f.path) === selectedDir);
+    $('#content').innerHTML = folderCards(selectedDir) + (empty ? '<div class="placeholder">Empty folder</div>' : '') +
+      folderExtra(selectedDir) + '<textarea id="editor" spellcheck="false"></textarea>';
+  }
+
+  // Files read for the folder view (a README, pi-gpio-api's main.py), kept per session, path,
+  // size and date; the part that needs one is drawn again when it arrives.
+  const viewReads = new Map();
+  function viewText(f, redraw) {
+    const key = token + '|' + f.path + '|' + f.size + '|' + f.mtime;
+    if (!viewReads.has(key)) {
+      viewReads.set(key, null);
+      serverFetch('/api/file?path=' + encodeURIComponent(f.path), { headers: { 'X-Pi-Session': token } })
+        .then(r => r.ok ? r.json() : null).then(d => d && !d.binary ? d.text : false, () => false)
+        .then(text => { viewReads.set(key, text); redraw(); });
+    }
+    return viewReads.get(key);
+  }
+
+  // The folder's README, or the how-to.
+  function folderExtra(dir) {
+    const prefix = dir ? dir + '/' : '';
+    const readme = allFiles.find(f => !f.isDir && parentPath(f.path) === dir && /^readme(\.(md|markdown|txt))?$/i.test(f.name));
+    const redraw = () => { const el = $('#dextra'); if (el && selectedDir === dir && !current) el.outerHTML = folderExtra(dir); };
+    if (readme) {
+      const text = viewText(readme, redraw);
+      const body = typeof text === 'string'
+        ? (/\.(md|markdown)$/i.test(readme.name) ? `<div class="dmd">${renderMarkdown(text)}</div>` : `<pre class="dtxt">${esc(text)}</pre>`)
+        : `<div class="dnote">${text === false ? 'Could not read ' + esc(readme.name) : 'Reading ' + esc(readme.name) + '…'}</div>`;
+      return `<div id="dextra" class="dsection"><div class="dhead"><button type="button" class="dfile" data-path="${esc(readme.path)}">${esc(prefix + readme.name)}</button></div>${body}</div>`;
+    }
+    // The tips as a numbered list, one below the other.
+    const tips = [
+      ['open', 'Open a file', 'Select it in the list on the left to see it.'],
+      ['edit', 'Edit', 'Click the text (or press Edit), change it, then press Save.'],
+      ['run', 'Run', 'Press Run on an open script: it runs on the Pi in the Terminal tab.'],
+      ['add', 'Add files', 'Drop files on the list to upload them here, or use New file in the menu.'],
+    ];
+    return '<div id="dextra" class="dhow"><div class="hsteps">' +
+      tips.map((t, i) => `<div class="hstep ${t[0]}"><span class="hn">${i + 1}</span><span><b>${t[1]}:</b> ${t[2]}</span></div>`).join('') + '</div></div>';
+  }
+
+  // pi-gpio-api (the ctrlPi API) in ~/pi-gpio-api: its version from main.py's VERSION line
+  // (the "p" that marks the full version left out), '' until read or without main.py; null
+  // when the folder is not there.
+  function ctrlpiInHome(dir, redraw) {
+    if (dir !== '' && dir !== 'pi-gpio-api') return null;
+    if (!allFiles.some(f => f.isDir && f.path === 'pi-gpio-api')) return null;
+    // Read once per connection: the tree may not list the folder's files until it is opened.
+    const text = viewText({ path: 'pi-gpio-api/main.py', size: '', mtime: '' }, redraw);
+    const m = typeof text === 'string' ? /^VERSION\s*=\s*["']([^"']+)["']/m.exec(text) : null;
+    return { version: m ? m[1].replace(/p$/, '') : '' };
+  }
+
+  // Storage by type, a card in the summary row: one bar of the folder's bytes by file type, the
+  // five largest types and the rest as Other, and the three largest in its legend.
+  const TYPE_COLORS = ['#0969da', '#1a7f37', '#bf8700', '#8250df', '#e85aad', '#8c959f'];
+  function typeBar(bytes, size) {
+    const types = Object.keys(bytes || {}).filter(t => bytes[t] > 0).sort((a, b) => bytes[b] - bytes[a] || a.localeCompare(b));
+    const total = types.reduce((n, t) => n + bytes[t], 0);
+    if (!total) return '';
+    const parts = types.slice(0, 5).map(t => ({ name: t, size: bytes[t] }));
+    const rest = types.slice(5).reduce((n, t) => n + bytes[t], 0);
+    if (rest) parts.push({ name: 'other', size: rest });
+    const pct = n => Math.round(n * 1000 / total) / 10;
+    const color = (p, i) => TYPE_COLORS[p.name === 'other' ? 5 : i];
+    return '<div class="dcard tbar"><div class="dlabel">Storage by type</div><div class="dbar">' +
+      parts.map((p, i) => `<span style="flex:${p.size} 1 0;background:${color(p, i)}" title="${esc(p.name + ': ' + size(p.size) + ' (' + pct(p.size) + '%)')}"></span>`).join('') +
+      '</div><div class="dlegend">' +
+      parts.slice(0, 3).map((p, i) => `<span><i style="background:${color(p, i)}"></i><b>${esc(p.name)}</b> ${size(p.size)} <em>${pct(p.size)}%</em></span>`).join('') +
+      '</div></div>';
+  }
+
+  // The folder view's cards: totals for everything inside the folder, all levels, from
+  // /api/folder-summary (a find on the device, capped). Kept per folder until the tree is refreshed.
+  const folderSummaries = new Map();
+  let summaryGeneration = 0;
+  function clearFolderSummaries() {
+    folderSummaries.clear();
+    summaryGeneration++;
+  }
+  function folderCards(dir) {
+    const key = token + '|' + (showHidden ? 1 : 0) + '|' + dir;
+    if (!folderSummaries.has(key)) {
+      const generation = summaryGeneration;
+      folderSummaries.set(key, undefined);
+      serverFetch('/api/folder-summary?path=' + encodeURIComponent(dir) + (showHidden ? '&showHidden=1' : ''), { headers: { 'X-Pi-Session': token } })
+        .then(r => r.ok ? r.json() : null).then(d => d && d.summary, () => null)
+        .then(summary => {
+          if (generation !== summaryGeneration) return;
+          folderSummaries.set(key, summary);
+          const el = $('#dcards');
+          if (el && selectedDir === dir && !current) el.outerHTML = folderCards(dir);
+        });
+    }
+    const s = folderSummaries.get(key);
+    if (s === undefined) return '<div id="dcards" class="dcards loading">Counting files...</div>';
+    if (!s || !s.files) return '<div id="dcards"></div>';
+    const ctrlpi = ctrlpiInHome(dir, () => { const el = $('#dcards'); if (el && selectedDir === dir && !current) el.outerHTML = folderCards(dir); });
+    const name = p => p.split('/').pop();
+    const size = b => b < 1024 * 1024 * 1024 ? formatSize(b) : (b / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+    const partial = s.partial === 'limit' ? 'Counted the first 1,000 files and folders only'
+      : s.partial === 'time' ? 'Counting stopped after 5 seconds' : '';
+    const card = (kind, label, value, sub, title) =>
+      `<div class="dcard ${kind}"${title ? ` title="${esc(title)}"` : ''}><div class="dlabel">${label}</div>` +
+      `<div class="dvalue">${esc(value)}</div><div class="dsub">${esc(sub)}</div></div>`;
+    return '<div id="dcards" class="dcards">' +
+      card('files', 'Files', s.files.toLocaleString() + (partial ? '+' : ''),
+        s.folders ? s.folders.toLocaleString() + (s.folders === 1 ? ' folder' : ' folders') : 'no folders', partial) +
+      card('size', 'Total size', size(s.size) + (partial ? '+' : ''),
+        'largest ' + name(s.largest.path) + ' (' + size(s.largest.size) + ')', s.largest.path) +
+      card('when', 'Last changed', s.newest ? new Date(s.newest.mtime * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-',
+        s.newest ? name(s.newest.path) : '', s.newest ? s.newest.path : '') +
+      typeBar(s.typeBytes, size) +
+      (ctrlpi ? card('ctrlpi', 'ctrlPi API', ctrlpi.version || 'Installed', '~/pi-gpio-api') : '') +
+      '</div>';
   }
 
   $('#content').addEventListener('click', e => {
-    const row = e.target.closest('#dirlist tr[data-path]');
+    const row = e.target.closest('.dfile[data-path]');
     if (!row) return;
     const f = allFiles.find(x => x.path === row.dataset.path);
     if (!f) return;
@@ -2910,8 +3055,12 @@
     $('#editor').value = text;
     toast(`Replaced with ${file.name}, save to keep it`, 'good');
   }
-  // Double-clicking an open text file starts editing it.
-  contentEl.addEventListener('dblclick', () => {
+  // A click in an open text file starts editing it (a Markdown preview stays a preview); a click
+  // that ends a text selection does not, so text can still be copied.
+  contentEl.addEventListener('click', e => {
+    if (!e.target.closest('#content > pre')) return;
+    const sel = window.getSelection && window.getSelection();
+    if (sel && !sel.isCollapsed) return;
     if (current && !current.binary && $('#editor').style.display !== 'block') startEdit();
   });
   // Files dropped anywhere else are ignored instead of opening in the browser.
@@ -2952,34 +3101,6 @@
     showHidden = !showHidden;
     $('#menu-hidden-files').classList.toggle('active', showHidden);
     if (token) loadFiles();
-  }
-
-  let mcpEnabled = false;
-
-  function setMcpEnabled(enabled) {
-    mcpEnabled = !!enabled;
-    const btn = $('#mcp-toggle');
-    if (btn) {
-      btn.classList.toggle('showing', !mcpEnabled);
-      btn.setAttribute('aria-pressed', String(mcpEnabled));
-    }
-  }
-
-  async function toggleMcp() {
-    const enabled = !mcpEnabled;
-    setMcpEnabled(enabled);
-    toast(enabled ? 'Enabling MCP' : 'Disabling MCP', enabled ? 'good' : '');
-    const btn = $('#mcp-toggle');
-    if (btn) btn.disabled = true;
-    try {
-      const data = await json('/api/mcp?enabled=' + (enabled ? '1' : '0'), { method: 'POST' });
-      setMcpEnabled(data.enabled);
-    } catch (e) {
-      setMcpEnabled(!enabled);
-      toast('Could not change MCP: ' + e.message, 'bad');
-    } finally {
-      if (btn) btn.disabled = false;
-    }
   }
 
   // Type a command into the Terminal tab, opening the SSH shell first if needed.
@@ -3104,7 +3225,7 @@
   async function rebootDevice() {
     closeMenu();
     if (!token) return;
-    const ok = await appConfirm('Reboot Raspberry Pi', 'Are you sure you want to reboot this device? The SSH connection will close.', true);
+    const ok = await appConfirm('Reboot ' + deviceLabel(chosen), 'Are you sure you want to reboot this device? The SSH connection will close.', true);
     if (!ok) return;
     busy(true);
     try {
@@ -3435,9 +3556,8 @@
     if (term && $('#workspace').classList.contains('terminal-mode')) fitTerminal();
   };
 
-  // Start initial network scan & fetch MCP status
+  // Start initial network scan
   clearViewer();
-  json('/api/mcp').then(d => setMcpEnabled(d.enabled)).catch(() => {});
   scan();
 </script>
 </body>

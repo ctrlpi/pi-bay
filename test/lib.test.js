@@ -21,7 +21,11 @@ const {
   selectMcpTransports,
   shouldOpenBrowser,
   asText,
-  decodeMcpContent
+  decodeMcpContent,
+  shellQuote,
+  folderSummaryCommand,
+  parseFolderSummary,
+  SUMMARY_MAX_ENTRIES
 } = require('../lib');
 
 test('normalizes and identifies Pi MAC addresses', () => {
@@ -385,4 +389,42 @@ test('decodeMcpContent decodes UTF-8 and base64 strings', () => {
   const b64 = Buffer.from('binary-data').toString('base64');
   assert.equal(decodeMcpContent(b64, 'base64').toString('utf8'), 'binary-data');
   assert.throws(() => decodeMcpContent('invalid base64!!!', 'base64'));
+});
+
+test('folder summary command quotes the folder and skips dot entries unless shown', () => {
+  assert.equal(shellQuote("it's"), "'it'\\''s'");
+  const cmd = folderSummaryCommand("/home/pi/a b'c");
+  assert.ok(cmd.startsWith("cd '/home/pi/a b'\\''c' && "));
+  assert.match(cmd, /-name '\.\*' -prune -o -printf/);
+  assert.match(cmd, new RegExp('head -n ' + (SUMMARY_MAX_ENTRIES + 1) + '$'));
+  assert.doesNotMatch(folderSummaryCommand('/home/pi', true), /-prune/);
+});
+
+test('folder summary totals files, folders, size, largest, newest and types', () => {
+  const s = parseFolderSummary([
+    'd\t4096\t1700000000.5\tsrc',
+    'f\t100\t1700000100.25\tsrc/main.py',
+    'f\t300\t1700000050.0\tREADME.MD',
+    'f\t50\t1700000200.9\tsrc/Makefile',
+    'l\t7\t1700000300.0\tlink',
+    '@rc 0'
+  ].join('\n') + '\n');
+  assert.deepEqual(s, {
+    files: 3, folders: 1, size: 450,
+    largest: { path: 'README.MD', size: 300 },
+    newest: { path: 'src/Makefile', mtime: 1700000200 },
+    types: { '.py': 1, '.md': 1, 'no extension': 1 },
+    typeBytes: { '.py': 100, '.md': 300, 'no extension': 50 },
+    partial: null
+  });
+});
+
+test('folder summary says when the listing stopped early, and null when find failed', () => {
+  assert.equal(parseFolderSummary('f\t1\t1\ta\n@rc 124\n').partial, 'time');
+  const many = Array.from({ length: SUMMARY_MAX_ENTRIES + 1 }, (_, i) => `f\t1\t1\tf${i}`).join('\n');
+  const capped = parseFolderSummary(many);
+  assert.equal(capped.partial, 'limit');
+  assert.equal(capped.files, SUMMARY_MAX_ENTRIES);
+  assert.equal(parseFolderSummary('@rc 1\n'), null);
+  assert.deepEqual(parseFolderSummary('@rc 0\n').files, 0);
 });

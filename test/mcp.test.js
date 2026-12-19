@@ -413,6 +413,12 @@ test('HTTP MCP endpoint (/mcp)', async t => {
     body: typeof body === 'string' ? body : JSON.stringify(body)
   });
 
+  await t.test('/api/ping answers 204 with no body', async () => {
+    const res = await httpReq('/api/ping');
+    assert.equal(res.status, 204);
+    assert.equal(res.body, '');
+  });
+
   await t.test('refuses a cross-origin /api/mcp toggle', async () => {
     const res = await httpReq('/api/mcp?enabled=0', { method: 'POST', headers: { Origin: 'http://evil.example' } });
     assert.equal(res.status, 403);
@@ -464,7 +470,7 @@ test('HTTP MCP endpoint (/mcp)', async t => {
     try {
       assert.equal((await mcp('new-key')).status, 200, '/mcp answers even with the toggle off');
       assert.equal((await httpReq('/hello')).status, 200);
-      for (const route of ['/', '/api/devices', '/api/readme', '/favicon.ico', '/api/mcp']) {
+      for (const route of ['/', '/api/devices', '/api/readme', '/favicon.ico', '/api/mcp', '/api/ping']) {
         assert.equal((await httpReq(route)).status, 404, route);
       }
       assert.equal((await httpReq('/api/mcp?enabled=1', { method: 'POST' })).status, 404);
