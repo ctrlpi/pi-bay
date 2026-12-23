@@ -187,6 +187,9 @@ test('hardwareSpecs extracts and deduces RAM, Flash, Revision, Package, and Freq
   );
 
   // Pico 2 W
+  // A Pico W has a Raspberry Pi MAC address (pi: true), and still has Flash, not an SD card.
+  assert.equal(hardwareSpecs({ model: 'Pico W with RP2040', type: 'Pico', pi: true, flash: '2MB' }).flash, '2MB Flash');
+  assert.equal(hardwareSpecs({ model: 'Pi 5 B Rev 1.1', type: 'Pico', pi: true, flash: '32GB' }).flash, '32GB SD');
   assert.deepEqual(
     hardwareSpecs({ model: 'Pico 2 W with RP2350', type: 'Pico' }),
     { ram: '520KB RAM', flash: '4MB Flash', revision: null, package: 'RP2350', frequency: '150MHz' }
@@ -427,4 +430,31 @@ test('folder summary says when the listing stopped early, and null when find fai
   assert.equal(capped.files, SUMMARY_MAX_ENTRIES);
   assert.equal(parseFolderSummary('@rc 1\n'), null);
   assert.deepEqual(parseFolderSummary('@rc 0\n').files, 0);
+});
+
+test('a device is asked for its own .local name', async t => {
+  const device = require('node:dgram').createSocket('udp4');
+  await new Promise(resolve => device.bind(0, '127.0.0.1', resolve));
+  t.after(() => device.close());
+  let asked = 0, reply;
+  device.on('message', (query, from) => {
+    asked++;
+    const answer = reply(query);
+    if (answer) device.send(answer, from.port, from.address);
+  });
+  const { mdnsName } = require('../lib'), port = device.address().port;
+  // The question back, then a PTR record: its name a pointer to the question, the data b2.local.
+  const ptr = query => {
+    const head = Buffer.from(query); head.writeUInt16BE(0x8400, 2); head.writeUInt16BE(1, 6);
+    return Buffer.concat([head, Buffer.from('\xc0\x0c\0\x0c\0\x01\0\0\0\x0a\0\x0a\x02b2\x05local\0', 'latin1')]);
+  };
+  reply = query => { assert.match(query.toString('latin1'), /\x011\x010\x010\x03127\x07in-addr\x04arpa/); return ptr(query); };
+  assert.equal(await mdnsName('127.0.0.1', port), 'b2.local');
+  assert.equal(asked, 1);
+  // A lost first answer is asked for again; garbage and silence give no name.
+  asked = 0; reply = query => asked > 1 && ptr(query);
+  assert.equal(await mdnsName('127.0.0.1', port), 'b2.local');
+  asked = 0; reply = query => ptr(query).subarray(0, 60);
+  assert.equal(await mdnsName('127.0.0.1', port), '');
+  assert.equal(asked, 3);
 });

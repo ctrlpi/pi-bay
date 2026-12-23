@@ -765,6 +765,7 @@
   /* Summary cards at the top of the folder view. */
   .dcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 16px; }
   .dcards.loading { display: block; color: #8c959f; font-size: 12px; }
+  .dempty { padding: 24px; text-align: center; color: #8c959f; font-size: 13px; }
   .dcard { border: 1px solid #d0d7de; border-radius: 8px; padding: 10px 12px; background: #fff; min-width: 0; }
   .dcard .dlabel { font-size: 11px; font-weight: 600; color: #57606a; text-transform: uppercase; letter-spacing: .04em; }
   .dcard .dvalue { font-size: 20px; font-weight: 600; color: #1f2328; line-height: 1.3; margin-top: 2px;
@@ -2047,7 +2048,9 @@
     }
 
     if (ram && !/RAM/i.test(String(ram))) ram = String(ram).trim() + ' RAM';
-    if (flash && !/Flash|SD/i.test(String(flash))) flash = String(flash).trim() + (type === 'Pi' || d.pi ? ' SD' : ' Flash');
+    // A Pico W also has a Raspberry Pi MAC address (d.pi), so the model decides.
+    const sd = (type === 'Pi' || d.pi) && !/Pico|ESP32/i.test(model);
+    if (flash && !/Flash|SD/i.test(String(flash))) flash = String(flash).trim() + (sd ? ' SD' : ' Flash');
     if (frequency && !/Hz$/i.test(String(frequency))) frequency = String(frequency).trim() + 'MHz';
 
     return { ram, flash, revision, package: pkg, frequency };
@@ -2059,7 +2062,7 @@
       hostnameDiffers(d) ? 'Hostname: ' + d.hostname : null,
       'Device: ' + (d.model || deviceType(d)),
       hw.ram ? 'RAM: ' + hw.ram : null,
-      hw.flash ? (deviceType(d) === 'Pi' || d.pi ? 'SD: ' : 'Flash: ') + hw.flash : null,
+      hw.flash ? (/SD/i.test(hw.flash) ? 'SD: ' : 'Flash: ') + hw.flash : null,
       hw.revision ? 'Revision: ' + hw.revision : null,
       hw.package ? 'Package: ' + hw.package : null,
       hw.frequency ? 'Frequency: ' + hw.frequency : null,
@@ -2501,7 +2504,7 @@
     // The folder's files are in the tree: here its cards and storage by type, then its README,
     // or a short how-to when it has none.
     const empty = !allFiles.some(f => parentPath(f.path) === selectedDir);
-    $('#content').innerHTML = folderCards(selectedDir) + (empty ? '<div class="placeholder">Empty folder</div>' : '') +
+    $('#content').innerHTML = folderCards(selectedDir) + (empty ? '<div class="dempty">This folder is empty</div>' : '') +
       folderExtra(selectedDir) + '<textarea id="editor" spellcheck="false"></textarea>';
   }
 
@@ -2597,7 +2600,7 @@
     }
     const s = folderSummaries.get(key);
     if (s === undefined) return '<div id="dcards" class="dcards loading">Counting files...</div>';
-    if (!s || !s.files) return '<div id="dcards"></div>';
+    if (!s) return '<div id="dcards" class="dcards loading">Could not count the files</div>';
     const ctrlpi = ctrlpiInHome(dir, () => { const el = $('#dcards'); if (el && selectedDir === dir && !current) el.outerHTML = folderCards(dir); });
     const name = p => p.split('/').pop();
     const size = b => b < 1024 * 1024 * 1024 ? formatSize(b) : (b / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
@@ -2610,7 +2613,7 @@
       card('files', 'Files', s.files.toLocaleString() + (partial ? '+' : ''),
         s.folders ? s.folders.toLocaleString() + (s.folders === 1 ? ' folder' : ' folders') : 'no folders', partial) +
       card('size', 'Total size', size(s.size) + (partial ? '+' : ''),
-        'largest ' + name(s.largest.path) + ' (' + size(s.largest.size) + ')', s.largest.path) +
+        s.largest ? 'largest ' + name(s.largest.path) + ' (' + size(s.largest.size) + ')' : 'no files', s.largest ? s.largest.path : '') +
       card('when', 'Last changed', s.newest ? new Date(s.newest.mtime * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-',
         s.newest ? name(s.newest.path) : '', s.newest ? s.newest.path : '') +
       typeBar(s.typeBytes, size) +
@@ -3126,6 +3129,11 @@
   // pi-gpio-api's install.sh asks for an agent name and API key only when ~/pi-gpio-api/config.json
   // is missing, so the popup writes that file first (over SFTP) and passes --lite/--full itself.
   let ctrlPiHasConfig = false;
+  // After the installer, on a Raspberry Pi: the service it only prints, created (the installer's own
+  // unit) when missing, enabled at boot and (re)started. sudo may ask for the password in the terminal.
+  const CTRLPI_SERVICE = 'if grep -qi raspberry /proc/device-tree/model 2>/dev/null; then echo "Starting ctrlPi now and at every boot (the Pi may ask for your password)..."; ' +
+    'U=/etc/systemd/system/pi-gpio-api.service; { [ -f $U ] || printf \'[Unit]\\nDescription=pi-gpio-api GPIO REST server\\nAfter=network.target\\n\\n[Service]\\nUser=%s\\nExecStart=%s\\nRestart=on-failure\\n\\n[Install]\\nWantedBy=multi-user.target\\n\' "$(whoami)" "$HOME/pi-gpio-api/run.sh" | sudo tee $U >/dev/null; } && ' +
+    'sudo systemctl daemon-reload && sudo systemctl enable pi-gpio-api && sudo systemctl restart pi-gpio-api && echo "Done: ctrlPi is running and starts at every boot."; fi';
   async function installCtrlPi() {
     closeMenu();
     if (!token) return;
@@ -3139,8 +3147,8 @@
     $('#ctrlpiKey').value = '';
     $('#ctrlpiName').disabled = $('#ctrlpiKey').disabled = ctrlPiHasConfig;
     $('#ctrlpiHint').textContent = ctrlPiHasConfig
-      ? 'This Pi already has ~/pi-gpio-api/config.json, so its agent name and API key are kept. The installer updates pi-gpio-api in place and runs in the Terminal tab.'
-      : 'Installs pi-gpio-api into ~/pi-gpio-api. The installer runs in the Terminal tab so you can follow it. An API key left empty is the default your-secret-key, which is public: anyone on the network can control the agent, and /script/write is refused until the key is changed.';
+      ? 'This Pi already has ~/pi-gpio-api/config.json, so its agent name and API key are kept. The installer updates pi-gpio-api in place and runs in the Terminal tab, then ctrlPi restarts and starts at every boot (the Pi may ask for your password there).'
+      : 'Installs pi-gpio-api into ~/pi-gpio-api. The installer runs in the Terminal tab so you can follow it, then ctrlPi starts now and at every boot (the Pi may ask for your password there). An API key left empty is the default your-secret-key, which is public: anyone on the network can control the agent, and /script/write is refused until the key is changed.';
     $('#ctrlpiError').textContent = '';
     $('#ctrlpiBack').classList.add('open');
     (ctrlPiHasConfig ? $('#ctrlpiForm button[type=submit]') : $('#ctrlpiName')).focus();
@@ -3168,7 +3176,7 @@
       refreshDirs([]);
     }
     closeCtrlPiDialog();
-    sendToTerminal(`cd ~ && curl -fsSL https://raw.githubusercontent.com/ctrlpi/pi-gpio-api/main/install.sh | bash -s -- --${pkg}\n`);
+    sendToTerminal(`cd ~ && (set -o pipefail; curl -fsSL https://raw.githubusercontent.com/ctrlpi/pi-gpio-api/main/install.sh | bash -s -- --${pkg}) && ${CTRLPI_SERVICE}\n`);
   }
 
   async function disconnectDevice() {

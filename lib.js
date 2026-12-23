@@ -19,6 +19,54 @@ function isPi(mac, name = '') {
   return PI_OUIS.has(normalizeMac(mac).slice(0, 8)) || name.toLowerCase().startsWith('raspberrypi');
 }
 
+// The name in a DNS message at offset, following compression pointers: { name, end }.
+function dnsName(message, offset) {
+  const labels = [];
+  let end = 0;
+  for (let hops = 0; hops < 64; hops++) {
+    const length = message.readUInt8(offset);
+    if (length >= 0xc0) {
+      if (!end) end = offset + 2;
+      offset = message.readUInt16BE(offset) & 0x3fff;
+    } else if (length) {
+      labels.push(message.toString('utf8', offset + 1, offset + 1 + length));
+      offset += length + 1;
+    } else return { name: labels.join('.'), end: end || offset + 1 };
+  }
+  throw new Error('bad DNS name');
+}
+
+// The .local name a device gives for its own address: one mDNS question sent straight to it (a Pi
+// answers out of the box), asked three times in 1.2 s. '' without an answer.
+function mdnsName(ip, port = 5353) {
+  const question = [...ip.split('.').reverse(), 'in-addr', 'arpa'].map(l => String.fromCharCode(l.length) + l).join('') + '\0\0\x0c\0\x01';
+  const query = Buffer.from('\0\x07\0\0\0\x01\0\0\0\0\0\0' + question, 'latin1');
+  return new Promise(resolve => {
+    const socket = require('dgram').createSocket('udp4');
+    let left = 3, timer = null;
+    const finish = name => { if (left < 0) return; left = -1; clearTimeout(timer); socket.close(); resolve(name); };
+    const ask = () => {
+      if (left-- <= 0) { left = 0; finish(''); return; }
+      socket.send(query, port, ip, () => {});
+      timer = setTimeout(ask, 400);
+    };
+    socket.on('error', () => finish(''));
+    socket.on('message', (message, from) => {
+      if (from.address !== ip) return;
+      try {
+        let at = 12;
+        for (let n = message.readUInt16BE(4); n > 0; n--) at = dnsName(message, at).end + 4;
+        for (let n = message.readUInt16BE(6); n > 0; n--) {
+          at = dnsName(message, at).end;
+          if (message.readUInt16BE(at) === 12) { finish(dnsName(message, at + 10).name); return; }
+          at += 10 + message.readUInt16BE(at + 8);
+        }
+      } catch { /* Not a readable answer: keep waiting. */ }
+    });
+    ask();
+  });
+}
+
 // A path relative to $HOME, refusing empty parts, '.', '..' and NUL.
 function safeRelative(value) {
   if (typeof value !== 'string' || value.includes('\0')) throw new Error('Invalid path');
@@ -406,7 +454,9 @@ function hardwareSpecs(d) {
   }
 
   if (ram && !/RAM/i.test(String(ram))) ram = String(ram).trim() + ' RAM';
-  if (flash && !/Flash|SD/i.test(String(flash))) flash = String(flash).trim() + (type === 'Pi' || d.pi ? ' SD' : ' Flash');
+  // A Pico W also has a Raspberry Pi MAC address (d.pi), so the model decides.
+  const sd = (type === 'Pi' || d.pi) && !/Pico|ESP32/i.test(model);
+  if (flash && !/Flash|SD/i.test(String(flash))) flash = String(flash).trim() + (sd ? ' SD' : ' Flash');
   if (frequency && !/Hz$/i.test(String(frequency))) frequency = String(frequency).trim() + 'MHz';
 
   return { ram, flash, revision, package: pkg, frequency };
@@ -416,6 +466,7 @@ module.exports = {
   PI_OUIS,
   normalizeMac,
   isPi,
+  mdnsName,
   safeRelative,
   remotePath,
   deviceKey,

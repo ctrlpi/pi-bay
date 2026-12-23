@@ -17,7 +17,7 @@ const { promisify } = require('util');
 const { Client } = require('ssh2');
 const { WebSocketServer } = require('ws');
 const {
-  normalizeMac, isPi, remotePath, safeRelative, folderSummaryCommand, parseFolderSummary, deviceKey, uniqueMacs, cleanVersion,
+  normalizeMac, isPi, mdnsName, remotePath, safeRelative, folderSummaryCommand, parseFolderSummary, deviceKey, uniqueMacs, cleanVersion,
   modelParts, hardwareSpecs, nominalRam, modelFamily, crc32, createZipBuffer, parseZipBuffer, isRaspberryPi, envEnabled,
   selectMcpTransports, shouldOpenBrowser, asText, decodeMcpContent
 } = require('./lib');
@@ -336,6 +336,7 @@ function portOpen(host, port, timeout = 1200) {
   });
 }
 // ctrlPi agents answer GET /hello without a key; /config/read (needs the key) adds model, OS, and version.
+// late: no answer in time or a lost connection, not a refused one (then no agent runs there).
 function helloName(host, timeout = 1500) {
   return new Promise(resolve => {
     const req = http.get({ host, port: API_PORT, path: '/hello', timeout }, res => {
@@ -348,9 +349,14 @@ function helloName(host, timeout = 1500) {
         } catch { resolve({ ctrlpi: false, name: null }); }
       });
     });
-    req.on('timeout', () => { req.destroy(); resolve({ ctrlpi: false, name: null }); });
-    req.on('error', () => resolve({ ctrlpi: false, name: null }));
+    req.on('timeout', () => { req.destroy(); resolve({ ctrlpi: false, name: null, late: true }); });
+    req.on('error', e => resolve({ ctrlpi: false, name: null, late: e.code !== 'ECONNREFUSED' }));
   });
+}
+// The scan's /hello: asked once more, with a longer wait, when a device that answers SSH gave no answer in time.
+async function scanHello(host, sshOpen) {
+  const [ssh, hello] = await Promise.all([sshOpen, helloName(host)]);
+  return { ssh, hello: ssh && hello.late ? await helloName(host, 4000) : hello };
 }
 // The agent's model, OS, version and specs from /config/read (nulls when it does not answer).
 function ctrlPiConfig(host, timeout = 1500) {
@@ -451,7 +457,7 @@ async function arpMap(interfaceName) {
     return out;
   } catch { return {}; }
 }
-// Probe every address of the local /24 (48 at a time) for SSH and ctrlPi, then name each hit from /hello, reverse DNS,
+// Probe every address of the local /24 (48 at a time) for SSH and ctrlPi, then name each hit from /hello, its own .local name, reverse DNS,
 // Bonjour, or SMB, and read MACs from the ARP table. Results are cached; force=true rescans. onDevice streams each find.
 async function scanNetwork(force = false, onDevice = null) {
   if (!force && scanCache.length) { if (onDevice) scanCache.forEach(onDevice); return scanCache; }
@@ -468,13 +474,14 @@ async function scanNetwork(force = false, onDevice = null) {
     async function worker() {
       while (next < 255) {
         const ip = `${prefix}.${next++}`;
-        const [ssh, hello] = await Promise.all([portOpen(ip, SSH_PORT), helloName(ip)]);
+        const { ssh, hello } = await scanHello(ip, portOpen(ip, SSH_PORT));
         const config = hello.ctrlpi ? await ctrlPiConfig(ip) : { model: null, version: null, os: null, ram: null, flash: null, revision: null, package: null, frequency: null };
         if (ssh || hello.ctrlpi) {
           found.push(ip);
           // The name is the agent's own name, else the hostname the network gives.
-          let hostname = null;
-          try { hostname = (await dns.reverse(ip))[0] || null } catch {}
+          // The device is asked first, for its own .local name, then the network's DNS.
+          const [own, names] = await Promise.all([mdnsName(ip), dns.reverse(ip).catch(() => [])]);
+          const hostname = own.replace(/\.local$/i, '') || names[0] || null;
           flags.set(ip, { ssh, hello, config, hostname });
           const name = hello.name || hostname || '-';
           const mac = initialArp[ip] || '';
@@ -487,12 +494,14 @@ async function scanNetwork(force = false, onDevice = null) {
       }
     }
     await Promise.all(Array.from({ length: 48 }, worker));
-    // After the probe: a fresh ARP table and Bonjour names complete each device.
-    const [rawArp, bonjour] = await Promise.all([arpMap(local.interface), bonjourNames()]);
+    // After the probe: a fresh ARP table completes each device, and Bonjour, which takes seconds, only
+    // when one still has no name.
+    const unnamed = found.some(ip => !flags.get(ip).hello.name && !flags.get(ip).hostname);
+    const [rawArp, bonjour] = await Promise.all([arpMap(local.interface), unnamed ? bonjourNames() : {}]);
     const arp = uniqueMacs(rawArp, sharedMacs);
     scanCache = await Promise.all(found.sort((a, b) => Number(a.split('.')[3]) - Number(b.split('.')[3])).map(async ip => {
       const probe = flags.get(ip);
-      // Hostname: reverse DNS, then Bonjour, then SMB (only for a device with no agent name).
+      // Hostname: the device's own .local name or reverse DNS, then Bonjour, then SMB (only for a device with no agent name).
       let hostname = probe.hostname || bonjour[ip] || null;
       if (!hostname && !probe.hello.name) hostname = await smbName(ip);
       const name = probe.hello.name || hostname || '-';
@@ -585,13 +594,13 @@ const CTRLPI_DEFAULT_KEY = 'your-secret-key';
 const CTRLPI_DEFAULT_KEY_WARNING = 'The agent uses the default API key your-secret-key, which is public: anyone on the network can control it, and /script/write is refused until the key is changed.';
 // For pi_ctrlpi_install: pi-gpio-api's installer, the same command the page types into the Terminal tab.
 const CTRLPI_INSTALL_CMD = pkg => 'cd ~ && curl -fsSL https://raw.githubusercontent.com/ctrlpi/pi-gpio-api/main/install.sh | bash -s -- --' + pkg;
-// Then on a Raspberry Pi with passwordless sudo, the service the installer only prints: restarted when it
+// Then on a Raspberry Pi with passwordless sudo, the service the installer only prints: enabled and restarted when it
 // exists, else created (same unit as the installer's) and started. Prints restarted, started, needs_sudo
 // or not_raspberry_pi.
 const CTRLPI_SERVICE_CMD = [
   'grep -qi raspberry /proc/device-tree/model 2>/dev/null || { echo not_raspberry_pi; exit 0; }',
   'sudo -n true 2>/dev/null || { echo needs_sudo; exit 0; }',
-  'if [ -f /etc/systemd/system/pi-gpio-api.service ]; then sudo -n systemctl restart pi-gpio-api && echo restarted; exit; fi',
+  'if [ -f /etc/systemd/system/pi-gpio-api.service ]; then sudo -n systemctl enable pi-gpio-api && sudo -n systemctl restart pi-gpio-api && echo restarted; exit; fi',
   `printf '[Unit]\\nDescription=pi-gpio-api GPIO REST server\\nAfter=network.target\\n\\n[Service]\\nUser=%s\\nExecStart=%s\\nRestart=on-failure\\n\\n[Install]\\nWantedBy=multi-user.target\\n' "$(whoami)" "$HOME/pi-gpio-api/run.sh" | sudo -n tee /etc/systemd/system/pi-gpio-api.service >/dev/null`,
   'sudo -n systemctl daemon-reload && sudo -n systemctl enable --now pi-gpio-api && echo started'
 ].join('\n');
@@ -2387,6 +2396,7 @@ module.exports = {
   // Internals the tests reach into.
   _test: {
     localIPv4,
+    scanHello,
     savedDevice,
     decorateDevice,
     setScanCache(cache) { scanCache = cache; },
